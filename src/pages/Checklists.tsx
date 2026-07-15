@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronDown, Calendar, User, Plus } from 'lucide-react';
+import { Search, ChevronDown, Calendar, User, Plus, X } from 'lucide-react';
 import { api } from '../lib/api';
 
 export default function Checklists() {

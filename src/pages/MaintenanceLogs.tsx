@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type MaintenanceLog, type Workstation } from '../lib/api';
-import { Calendar, Pencil, X, Search, Plus, ChevronDown } from 'lucide-react';
+import { Calendar, X, Search, Plus, ChevronDown } from 'lucide-react';
 
 export default function MaintenanceLogs() {
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
