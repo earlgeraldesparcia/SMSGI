@@ -31,7 +31,7 @@ function LogCard({ log }: { log: MaintenanceLog }) {
       </div>
 
       <div className="mb-4">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Problem</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Description</h4>
         <p className="text-foreground text-sm">{log.problem_description}</p>
       </div>
 
@@ -43,14 +43,14 @@ function LogCard({ log }: { log: MaintenanceLog }) {
   );
 }
 
-function ChecklistCard({ checklist }: { checklist: Checklist | null }) {
+function ChecklistCard({ checklist, workstationId }: { checklist: Checklist | null, workstationId: string }) {
   if (!checklist) {
     return (
       <Card className="rounded-xl shadow-sm border-border p-6 bg-card sticky top-6">
         <h3 className="font-bold text-lg mb-4">Current Hardware Status</h3>
         <div className="text-center py-8 text-muted-foreground text-sm">
           No hardware inspection on record.
-          <Link to="/checklists/new" className="block mt-4 text-blue-600 hover:underline font-medium">
+          <Link to={`/checklists/new?workstationId=${workstationId}`} className="block mt-4 text-blue-600 hover:underline font-medium">
             + Create Checklist
           </Link>
         </div>
@@ -251,7 +251,7 @@ export default function WorkstationDetails() {
               <Pencil className="w-4 h-4 mr-2" /> Edit Profile
             </Button>
           )}
-          <Link to="/checklists/new">
+          <Link to={`/checklists/new?workstationId=${workstation.id}`}>
             <Button variant="outline" className="rounded-xl px-4 h-9 font-medium bg-transparent text-foreground hover:bg-muted shadow-none">
               Update Checklist
             </Button>
@@ -412,7 +412,7 @@ export default function WorkstationDetails() {
 
         {/* Right Column (Checklist) */}
         <div className="lg:col-span-4">
-          <ChecklistCard checklist={checklist} />
+          <ChecklistCard checklist={checklist} workstationId={workstation.id} />
         </div>
       </div>
     </div>

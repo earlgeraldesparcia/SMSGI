@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
 import { Link } from 'react-router-dom';
 import { api, type MaintenanceLog, type Workstation } from '../lib/api';
 import { Calendar, X, Search, Plus, ChevronDown } from 'lucide-react';
@@ -9,10 +10,10 @@ export default function MaintenanceLogs() {
   const [selectedLog, setSelectedLog] = useState<MaintenanceLog | null>(null);
 
   // Filter states
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [techFilter, setTechFilter] = useState('All');
-  const [dateRange, setDateRange] = useState('All Time');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = usePersistentState('logs_status', 'All');
+  const [techFilter, setTechFilter] = usePersistentState('logs_tech', 'All');
+  const [dateRange, setDateRange] = usePersistentState('logs_date', 'All Time');
+  const [searchQuery, setSearchQuery] = usePersistentState('logs_search', '');
 
   useEffect(() => {
     Promise.all([
@@ -33,7 +34,8 @@ export default function MaintenanceLogs() {
       case 'Resolved': return 'bg-emerald-100 text-emerald-800';
       case 'Resolved': return 'bg-emerald-100 text-emerald-800';
       case 'Pending Parts': return 'bg-amber-200 text-amber-800';
-      case 'Open': return 'bg-red-200 text-red-800';
+      case 'Ongoing': return 'bg-red-200 text-red-800';
+      case 'Decommissioned': return 'bg-gray-200 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -98,7 +100,7 @@ export default function MaintenanceLogs() {
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Status</span>
           <div className="flex items-center gap-1.5 p-1 border border-border rounded-lg bg-background h-[42px] px-1.5">
-            {['All', 'Resolved', 'Pending Parts', 'Open'].map(status => (
+            {['All', 'Resolved', 'Pending Parts', 'Ongoing', 'Decommissioned'].map(status => (
               <span 
                 key={status}
                 onClick={() => setStatusFilter(status)}
@@ -107,7 +109,8 @@ export default function MaintenanceLogs() {
                     ? (status === 'All' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 
                        status === 'Resolved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
                        status === 'Pending Parts' ? 'bg-amber-200 text-amber-800 border border-amber-300' :
-                       'bg-red-200 text-red-800 border border-red-300')
+                       status === 'Ongoing' ? 'bg-red-200 text-red-800 border border-red-300' :
+                       'bg-gray-200 text-gray-800 border border-gray-300')
                     : 'text-muted-foreground hover:bg-muted border border-transparent'
                 }`}
               >
@@ -179,7 +182,7 @@ export default function MaintenanceLogs() {
                 <th className="p-4 font-bold text-sm text-foreground">Log ID</th>
                 <th className="p-4 font-bold text-sm text-foreground">Workstation ID</th>
                 <th className="p-4 font-bold text-sm text-foreground">Location</th>
-                <th className="p-4 font-bold text-sm text-foreground">Problem Description</th>
+                <th className="p-4 font-bold text-sm text-foreground">Description</th>
                 <th className="p-4 font-bold text-sm text-foreground">Technician</th>
                 <th className="p-4 font-bold text-sm text-foreground">Date & Time</th>
                 <th className="p-4 font-bold text-sm text-foreground">Action Taken</th>
@@ -268,7 +271,7 @@ export default function MaintenanceLogs() {
                   </p>
                 </div>
                 <div>
-                  <span className="font-semibold text-muted-foreground">Problem Description:</span>
+                  <span className="font-semibold text-muted-foreground">Description:</span>
                   <p className="font-medium text-foreground whitespace-pre-wrap">{selectedLog.problem_description}</p>
                 </div>
                 <div>

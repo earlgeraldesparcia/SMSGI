@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, User, Plus } from 'lucide-react';
 import { api, type Workstation, type UserProfile } from '../lib/api';
 
 export default function NewChecklist() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialWsId = searchParams.get('workstationId');
   
   const [workstations, setWorkstations] = useState<Workstation[]>([]);
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -28,7 +30,11 @@ export default function NewChecklist() {
   useEffect(() => {
     api.getWorkstations().then(data => {
       setWorkstations(data);
-      if (data.length > 0) setSelectedWsId(data[0].id);
+      if (initialWsId && data.some(ws => ws.id === initialWsId)) {
+        setSelectedWsId(initialWsId);
+      } else if (data.length > 0) {
+        setSelectedWsId(data[0].id);
+      }
     });
     Promise.all([
       api.getAllProfiles(),

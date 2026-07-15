@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
 import { Calendar, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
 import { api } from '../lib/api';
@@ -24,9 +25,9 @@ export default function Reports() {
   const [technicians, setTechnicians] = useState<string[]>([]);
 
   // Filter states
-  const [dateRange, setDateRange] = useState('Last 30 Days');
-  const [locationFilter, setLocationFilter] = useState('All Labs');
-  const [techFilter, setTechFilter] = useState('All Technicians');
+  const [dateRange, setDateRange] = usePersistentState('reports_date', 'Last 30 Days');
+  const [locationFilter, setLocationFilter] = usePersistentState('reports_location', 'All Labs');
+  const [techFilter, setTechFilter] = usePersistentState('reports_tech', 'All Technicians');
 
   const computeDashboardData = (workstations: any[], logs: any[], checklists: any[]) => {
     const filteredWorkstations = workstations.filter(ws => 

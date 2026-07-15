@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
 import { Link } from 'react-router-dom';
 import { Search, ChevronDown, Calendar, User, Plus, X } from 'lucide-react';
 import { api } from '../lib/api';
@@ -8,11 +9,11 @@ export default function Checklists() {
   const [selectedCl, setSelectedCl] = useState<any>(null);
 
   // Filters State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [dateFilter, setDateFilter] = useState('All Time');
-  const [locationFilter, setLocationFilter] = useState('All Labs/Rooms');
-  const [techFilter, setTechFilter] = useState('All Technicians');
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = usePersistentState('cl_search', '');
+  const [dateFilter, setDateFilter] = usePersistentState('cl_date', 'All Time');
+  const [locationFilter, setLocationFilter] = usePersistentState('cl_location', 'All Labs/Rooms');
+  const [techFilter, setTechFilter] = usePersistentState('cl_tech', 'All Technicians');
+  const [statusFilter, setStatusFilter] = usePersistentState<string | null>('cl_status', null);
 
   // Form State
   const [monitor, setMonitor] = useState<'Pass' | 'Fail' | 'NA'>('NA');

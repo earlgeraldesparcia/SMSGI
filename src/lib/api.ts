@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 
 export type WorkstationStatus = 'Active' | 'Down' | 'Maintenance';
-export type LogStatus = 'Resolved' | 'Pending Parts' | 'Open';
+export type LogStatus = 'Resolved' | 'Pending Parts' | 'Ongoing' | 'Decommissioned';
 
 export interface UserProfile {
   id: string;

@@ -34,9 +34,10 @@ export default function NewWorkstation() {
     setIsSubmitting(true);
     
     const finalType = deviceType === 'Others' ? customType : deviceType;
+    const fullAssetTag = `${selectedLocation}-${finalType}-${assetTag}`.toUpperCase();
 
     const success = await api.createWorkstation({
-      asset_tag: assetTag,
+      asset_tag: fullAssetTag,
       location: selectedLocation,
       status: initialStatus as any,
       device_type: finalType,
@@ -94,14 +95,19 @@ export default function NewWorkstation() {
           <h3 className="text-lg font-bold text-foreground mb-4">Device Information</h3>
           
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">Asset Tag<span className="text-red-500">*</span></label>
-            <input 
-              type="text" 
-              value={assetTag}
-              onChange={(e) => setAssetTag(e.target.value.toUpperCase())}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm uppercase placeholder:normal-case"
-              placeholder="e.g. PC-LAB3A-01"
-            />
+            <label className="text-sm font-semibold text-foreground">Asset Tag Suffix<span className="text-red-500">*</span></label>
+            <div className="flex">
+              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-border bg-muted text-muted-foreground text-sm uppercase">
+                {selectedLocation || '[Loc]'}-{deviceType === 'Others' ? (customType || '[Type]') : deviceType}-
+              </span>
+              <input 
+                type="text" 
+                value={assetTag}
+                onChange={(e) => setAssetTag(e.target.value.toUpperCase())}
+                className="flex-1 min-w-0 px-3 py-2 rounded-r-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm uppercase placeholder:normal-case"
+                placeholder="e.g. 01"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -314,8 +320,8 @@ export default function NewWorkstation() {
           <div className="w-full">
             <h3 className="text-lg font-bold text-foreground mb-6">Asset ID Preview</h3>
             
-            <h2 className="text-3xl font-bold text-foreground mb-6 bg-secondary/5 px-4 py-3 rounded-lg border border-secondary/10 inline-block">
-              {assetTag || 'Pending Asset ID'}
+            <h2 className="text-3xl font-bold text-foreground mb-6 bg-secondary/5 px-4 py-3 rounded-lg border border-secondary/10 inline-block break-all">
+              {assetTag ? `${selectedLocation || '[Loc]'}-${deviceType === 'Others' ? (customType || '[Type]') : deviceType}-${assetTag}`.toUpperCase() : 'Pending Asset ID'}
             </h2>
             
             <div className="flex flex-col gap-6">

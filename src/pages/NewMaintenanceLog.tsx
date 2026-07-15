@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
-import { api, type Workstation, type UserProfile } from '../lib/api';
+import { api, type Workstation, type UserProfile, type LogStatus } from '../lib/api';
 
 export default function NewMaintenanceLog() {
   const { id } = useParams<{ id: string }>();
@@ -11,7 +11,7 @@ export default function NewMaintenanceLog() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
 
   const [selectedWsId, setSelectedWsId] = useState<string>(id || '');
-  const [technicianName, setTechnicianName] = useState('');
+  const [selectedTechnicians, setSelectedTechnicians] = useState<string[]>([]);
   const [problemDescription, setProblemDescription] = useState('');
   const [actionTaken, setActionTaken] = useState('');
   const [logDate, setLogDate] = useState(() => {
@@ -19,7 +19,7 @@ export default function NewMaintenanceLog() {
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     return now.toISOString().slice(0, 16);
   });
-  const [status, setStatus] = useState<'Resolved' | 'Pending Parts' | 'Open'>('Open');
+  const [status, setStatus] = useState<LogStatus>('Ongoing');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -41,9 +41,9 @@ export default function NewMaintenanceLog() {
       }
       
       if (matchedProfile) {
-        setTechnicianName(`${matchedProfile.first_name} ${matchedProfile.last_name}`);
+        setSelectedTechnicians([`${matchedProfile.first_name} ${matchedProfile.last_name}`]);
       } else if (profilesData.length > 0) {
-        setTechnicianName(`${profilesData[0].first_name} ${profilesData[0].last_name}`);
+        setSelectedTechnicians([`${profilesData[0].first_name} ${profilesData[0].last_name}`]);
       }
     });
   }, [id]);
@@ -61,7 +61,7 @@ export default function NewMaintenanceLog() {
   const location = selectedWs?.location || 'N/A';
 
   const handleSubmit = async () => {
-    if (!selectedWsId || !technicianName || !problemDescription || !logDate) {
+    if (!selectedWsId || selectedTechnicians.length === 0 || !problemDescription || !logDate) {
       alert('Please fill out all required fields.');
       return;
     }
@@ -70,7 +70,7 @@ export default function NewMaintenanceLog() {
 
     const logData = {
       workstation_id: selectedWsId,
-      technician_name: technicianName,
+      technician_name: selectedTechnicians.join(', '),
       date_of_fix: new Date(logDate).toISOString(),
       problem_description: problemDescription,
       action_taken: actionTaken || 'None',
@@ -136,20 +136,32 @@ export default function NewMaintenanceLog() {
               <h3 className="text-lg font-bold text-foreground border-b border-border pb-2">Team</h3>
               
               <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-foreground">Assigned Technician <span className="text-red-500">*</span></label>
-                <div className="relative">
-                  <select 
-                    value={technicianName}
-                    onChange={(e) => setTechnicianName(e.target.value)}
-                    className="w-full pl-3 pr-8 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none"
-                  >
-                    {profiles.map(p => (
-                      <option key={p.id} value={`${p.first_name} ${p.last_name}`}>
-                        {p.first_name} {p.last_name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <label className="text-sm font-semibold text-foreground">Assigned Technician(s) <span className="text-red-500">*</span></label>
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {profiles.map(p => {
+                    const name = `${p.first_name} ${p.last_name}`;
+                    const isSelected = selectedTechnicians.includes(name);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            setSelectedTechnicians(selectedTechnicians.filter(t => t !== name));
+                          } else {
+                            setSelectedTechnicians([...selectedTechnicians, name]);
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
+                          isSelected 
+                            ? 'bg-blue-50 text-blue-700 border-blue-200' 
+                            : 'bg-background text-muted-foreground border-border hover:bg-muted'
+                        }`}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -190,7 +202,7 @@ export default function NewMaintenanceLog() {
               <h3 className="text-lg font-bold text-foreground border-b border-border pb-2">Log Details</h3>
               
               <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-foreground">Problem Description <span className="text-red-500">*</span></label>
+                <label className="text-sm font-semibold text-foreground">Description <span className="text-red-500">*</span></label>
                 <textarea 
                   value={problemDescription}
                   onChange={(e) => setProblemDescription(e.target.value)}
@@ -221,9 +233,10 @@ export default function NewMaintenanceLog() {
                     onChange={(e) => setStatus(e.target.value as any)}
                     className="w-full pl-3 pr-8 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium"
                   >
-                    <option value="Open">Open</option>
+                    <option value="Ongoing">Ongoing</option>
                     <option value="Pending Parts">Pending Parts</option>
                     <option value="Resolved">Resolved</option>
+                    <option value="Decommissioned">Decommissioned</option>
                   </select>
                   <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 </div>

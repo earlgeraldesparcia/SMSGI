@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type Workstation, type MaintenanceLog } from '../lib/api';
 import { Search, ChevronDown, ArrowUpDown, Trash2, Plus } from 'lucide-react';
@@ -12,17 +13,17 @@ export default function Workstations() {
   // Filter states
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('ws_search', initialSearch);
+  const [statusFilter, setStatusFilter] = usePersistentState('ws_status', '');
 
   useEffect(() => {
     if (initialSearch) {
       setSearchQuery(initialSearch);
     }
   }, [initialSearch]);
-  const [locationFilter, setLocationFilter] = useState('');
+  const [locationFilter, setLocationFilter] = usePersistentState('ws_location', '');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDirection, setSortDirection] = usePersistentState<'asc' | 'desc'>('ws_sort', 'asc');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 

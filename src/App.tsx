@@ -51,7 +51,7 @@ function AppContent() {
         });
 
         // 2. Open/Pending Logs
-        const pendingLogs = logs.filter(l => l.status === 'Open' || l.status === 'Pending Parts');
+        const pendingLogs = logs.filter(l => l.status === 'Ongoing' || l.status === 'Pending Parts');
         pendingLogs.forEach(log => {
           newNotifications.push({
             id: `log-${log.id}`,
