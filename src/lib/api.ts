@@ -78,6 +78,12 @@ export const api = {
     return await supabase.auth.signOut();
   },
 
+  resetPassword: async (email: string) => {
+    return await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+  },
+
   getSession: async () => {
     return await supabase.auth.getSession();
   },

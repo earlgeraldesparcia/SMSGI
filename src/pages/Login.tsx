@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, EyeOff, Eye, Shield } from 'lucide-react';
 import { api } from '../lib/api';
@@ -8,8 +8,17 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const savedEmail = localStorage.getItem('remembered_email');
+    if (savedEmail) {
+      setEmail(savedEmail);
+      setRememberMe(true);
+    }
+  }, []);
   
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
@@ -26,6 +35,11 @@ export default function Login() {
       if (error) {
         setErrorMsg(error.message);
       } else if (data?.user) {
+        if (rememberMe) {
+          localStorage.setItem('remembered_email', email);
+        } else {
+          localStorage.removeItem('remembered_email');
+        }
         navigate('/');
       }
     } catch (err: any) {
@@ -35,11 +49,35 @@ export default function Login() {
     }
   };
 
+  const handleForgotPassword = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!email) {
+      setErrorMsg('Please enter your school email first to reset your password.');
+      return;
+    }
+    
+    setLoading(true);
+    setErrorMsg('');
+    const { error } = await api.resetPassword(email);
+    setLoading(false);
+    
+    if (error) {
+      setErrorMsg(error.message);
+    } else {
+      alert('Password reset link sent to your email.');
+    }
+  };
+
   return (
     <div className="min-h-screen w-full flex bg-white font-sans">
       {/* Left Panel */}
       <div className="hidden lg:flex w-1/2 bg-[#12243e] flex-col justify-center items-center relative overflow-hidden px-16">
-        <div className="w-full max-w-lg space-y-6 z-10 -mt-24">
+        {/* Background Image Layer */}
+        <div 
+          className="absolute inset-0 z-0 opacity-50 bg-[url('/SMS-image.jpg')] bg-cover bg-center"
+        />
+
+        <div className="w-full max-w-lg space-y-6 z-10 -mt-20">
           <div className="flex items-center gap-4">
             <img src="/logo.png" alt="SMS-Girlstown Logo" className="w-14 h-14 object-contain bg-white/10 p-2 rounded-xl backdrop-blur-sm border border-white/20 shadow-lg" />
             <span className="text-2xl font-semibold text-white leading-tight drop-shadow-md">
@@ -50,14 +88,6 @@ export default function Login() {
           <h1 className="text-[3.5rem] font-bold text-white leading-tight drop-shadow-lg">
             School IT
           </h1>
-        </div>
-
-        <div className="absolute bottom-0 left-0 w-full flex justify-center pb-8 z-0">
-          <img 
-            src="/login-illustration.png" 
-            alt="IT Team" 
-            className="max-w-[85%] h-auto opacity-90 mix-blend-screen"
-          />
         </div>
       </div>
 
@@ -109,6 +139,8 @@ export default function Login() {
               <label className="flex items-center gap-2 cursor-pointer group">
                 <input 
                   type="checkbox" 
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-4 h-4 rounded border-gray-300 accent-[#2c63c2]"
                 />
                 <span className="text-sm font-medium text-gray-600 group-hover:text-gray-800 transition-colors">Remember me</span>
@@ -125,7 +157,7 @@ export default function Login() {
           </form>
 
           <div className="mt-6 flex flex-col items-center gap-4 text-sm font-medium">
-            <a href="#" className="text-[#2c63c2] hover:underline">
+            <a href="#" onClick={handleForgotPassword} className="text-[#2c63c2] hover:underline">
               Forgot Password?
             </a>
             <div className="text-gray-600 flex flex-col items-center gap-3">
