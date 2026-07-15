@@ -45,7 +45,7 @@ export default function AIChatbot() {
               api.getLogsByWorkstation(id)
             ]);
             if (ws) {
-              ctx = `The technician is currently viewing the details page for workstation: ${ws.asset_tag} located in ${ws.location}. Device Type: ${ws.device_type}, OS: ${ws.os_version}. Recent status: ${ws.status}. `;
+              ctx = `The technician is currently viewing the details page for workstation: ${ws.asset_tag} located in ${ws.location}. Device Type: ${ws.device_type}, OS: ${ws.os}. Recent status: ${ws.status}. `;
               if (logs && logs.length > 0) {
                 const recentLog = logs[0];
                 ctx += `Its most recent maintenance log was on ${new Date(recentLog.created_at).toLocaleDateString()} with status: ${recentLog.status}. Problem described: ${recentLog.problem_description || 'None'}.`;
