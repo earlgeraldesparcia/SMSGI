@@ -14,121 +14,186 @@ export default function Reports() {
   const [volumeData, setVolumeData] = useState<{name: string, value: number}[]>([]);
   const [topRooms, setTopRooms] = useState<any[]>([]);
 
+  // Raw data
+  const [allWorkstations, setAllWorkstations] = useState<any[]>([]);
+  const [allLogs, setAllLogs] = useState<any[]>([]);
+  const [allChecklists, setAllChecklists] = useState<any[]>([]);
+
+  // Filter options
+  const [locations, setLocations] = useState<string[]>([]);
+  const [technicians, setTechnicians] = useState<string[]>([]);
+
+  // Filter states
+  const [dateRange, setDateRange] = useState('Last 30 Days');
+  const [locationFilter, setLocationFilter] = useState('All Labs');
+  const [techFilter, setTechFilter] = useState('All Technicians');
+
+  const computeDashboardData = (workstations: any[], logs: any[], checklists: any[]) => {
+    const filteredWorkstations = workstations.filter(ws => 
+      locationFilter === 'All Labs' || ws.location === locationFilter
+    );
+
+    const filteredLogs = logs.filter(log => {
+      if (dateRange !== 'All Time' && log.created_at) {
+        const logDate = new Date(log.created_at);
+        const now = new Date();
+        const diffDays = (now.getTime() - logDate.getTime()) / (1000 * 3600 * 24);
+        if (dateRange === 'Last 7 Days' && diffDays > 7) return false;
+        if (dateRange === 'Last 30 Days' && diffDays > 30) return false;
+      }
+      if (techFilter !== 'All Technicians' && log.technician_name !== techFilter) return false;
+      if (locationFilter !== 'All Labs') {
+        const ws = workstations.find(w => w.id === log.workstation_id);
+        if (ws?.location !== locationFilter) return false;
+      }
+      return true;
+    });
+
+    const filteredChecklists = checklists.filter(cl => {
+      if (dateRange !== 'All Time' && (cl.date_of_check || cl.created_at)) {
+        const clDate = new Date(cl.date_of_check || cl.created_at);
+        const now = new Date();
+        const diffDays = (now.getTime() - clDate.getTime()) / (1000 * 3600 * 24);
+        if (dateRange === 'Last 7 Days' && diffDays > 7) return false;
+        if (dateRange === 'Last 30 Days' && diffDays > 30) return false;
+      }
+      if (techFilter !== 'All Technicians' && cl.technician_name !== techFilter) return false;
+      if (locationFilter !== 'All Labs') {
+        const ws = workstations.find(w => w.id === cl.workstation_id);
+        if (ws?.location !== locationFilter) return false;
+      }
+      return true;
+    });
+
+    setTotalWorkstations(filteredWorkstations.length);
+
+    let active = 0, maintenance = 0, down = 0;
+    filteredWorkstations.forEach(ws => {
+      if (ws.status === 'Active') active++;
+      else if (ws.status === 'Maintenance') maintenance++;
+      else if (ws.status === 'Down') down++;
+    });
+    const total = filteredWorkstations.length || 1;
+    setFleetData([
+      { name: 'Active', value: Math.round((active/total)*100), color: '#22c55e' },
+      { name: 'Maintenance', value: Math.round((maintenance/total)*100), color: '#eab308' },
+      { name: 'Down', value: Math.round((down/total)*100), color: '#ef4444' },
+    ]);
+
+    setCompletedChecks(filteredChecklists.filter(c => c.status === 'Completed').length);
+
+    const issueCounts: Record<string, number> = {};
+    filteredLogs.forEach(log => {
+      if (log.problem_description) {
+        issueCounts[log.problem_description] = (issueCounts[log.problem_description] || 0) + 1;
+      }
+    });
+    const sortedIssues = Object.entries(issueCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, value]) => ({ name, value }));
+    
+    setIssueData(sortedIssues);
+    setTopIssueCat(sortedIssues.length > 0 ? sortedIssues[0].name : 'None');
+
+    let totalDays = 0;
+    let resolvedCount = 0;
+    filteredLogs.forEach(log => {
+      if (log.status === 'Resolved' && log.date_of_fix) {
+        const dFix = new Date(log.date_of_fix).getTime();
+        const dCreate = new Date(log.created_at).getTime();
+        const diffDays = (dFix - dCreate) / (1000 * 3600 * 24);
+        if (diffDays >= 0) {
+          totalDays += diffDays;
+          resolvedCount++;
+        }
+      }
+    });
+    if (resolvedCount > 0) {
+      setAvgTimeResolve((totalDays / resolvedCount).toFixed(1) + ' days');
+    } else {
+      setAvgTimeResolve('0 days');
+    }
+
+    const now = new Date();
+    const volumeMap: Record<number, number> = {};
+    for(let i=0; i<30; i++) volumeMap[i] = 0;
+    
+    filteredLogs.forEach(log => {
+      const d = new Date(log.created_at);
+      const diffTime = Math.abs(now.getTime() - d.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 30 && diffDays > 0) {
+        volumeMap[30 - diffDays]++;
+      }
+    });
+    const vData = [];
+    for(let i=0; i<30; i++) {
+      vData.push({ name: `${i+1}`, value: volumeMap[i] });
+    }
+    setVolumeData(vData);
+
+    const roomCounts: Record<string, { activeLogs: number, totalDaysOpen: number }> = {};
+    const wsMap = new Map(filteredWorkstations.map(w => [w.id, w]));
+    
+    filteredLogs.forEach(log => {
+      if (log.status !== 'Resolved') {
+        const ws = wsMap.get(log.workstation_id);
+        if (ws) {
+          const loc = ws.location;
+          if (!roomCounts[loc]) roomCounts[loc] = { activeLogs: 0, totalDaysOpen: 0 };
+          roomCounts[loc].activeLogs++;
+          
+          const diffTime = Math.abs(now.getTime() - new Date(log.created_at).getTime());
+          roomCounts[loc].totalDaysOpen += diffTime / (1000 * 60 * 60 * 24);
+        }
+      }
+    });
+
+    const topR = Object.entries(roomCounts)
+      .sort((a, b) => b[1].activeLogs - a[1].activeLogs)
+      .slice(0, 5)
+      .map(([location, data]) => {
+        const avgDays = (data.totalDaysOpen / data.activeLogs).toFixed(1);
+        let status = 'badged-green';
+        if (Number(avgDays) > 3) status = 'badged-red';
+        else if (Number(avgDays) > 1.5) status = 'badged-yellow';
+        return {
+          location,
+          logs: data.activeLogs,
+          days: avgDays,
+          status
+        };
+      });
+    setTopRooms(topR);
+  };
+
   useEffect(() => {
-    async function fetchData() {
+    async function fetchInitialData() {
       const workstations = await api.getWorkstations();
       const logs = await api.getRecentLogs(1000);
       const checklists = await api.getAllChecklists();
-
-      setTotalWorkstations(workstations.length);
-
-      // Compute Fleet Data
-      let active = 0, maintenance = 0, down = 0;
-      workstations.forEach(ws => {
-        if (ws.status === 'Active') active++;
-        else if (ws.status === 'Maintenance') maintenance++;
-        else if (ws.status === 'Down') down++;
-      });
-      const total = workstations.length || 1;
-      setFleetData([
-        { name: 'Active', value: Math.round((active/total)*100), color: '#22c55e' },
-        { name: 'Maintenance', value: Math.round((maintenance/total)*100), color: '#eab308' },
-        { name: 'Down', value: Math.round((down/total)*100), color: '#ef4444' },
-      ]);
-
-      // Compute Completed Checks
-      setCompletedChecks(checklists.filter(c => c.status === 'Completed').length);
-
-      // Issue Categories
-      const issueCounts: Record<string, number> = {};
-      logs.forEach(log => {
-        issueCounts[log.problem_description] = (issueCounts[log.problem_description] || 0) + 1;
-      });
-      const sortedIssues = Object.entries(issueCounts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([name, value]) => ({ name, value }));
       
-      setIssueData(sortedIssues);
-      if (sortedIssues.length > 0) {
-        setTopIssueCat(sortedIssues[0].name);
-      }
-
-      // Compute Avg Time to Resolve
-      let totalDays = 0;
-      let resolvedCount = 0;
-      logs.forEach(log => {
-        if (log.status === 'Resolved' && log.date_of_fix) {
-          const dFix = new Date(log.date_of_fix).getTime();
-          const dCreate = new Date(log.created_at).getTime();
-          const diffDays = (dFix - dCreate) / (1000 * 3600 * 24);
-          if (diffDays >= 0) {
-            totalDays += diffDays;
-            resolvedCount++;
-          }
-        }
-      });
-      if (resolvedCount > 0) {
-        setAvgTimeResolve((totalDays / resolvedCount).toFixed(1) + ' days');
-      }
-
-      // Compute Volume Data (Last 30 days)
-      const now = new Date();
-      const volumeMap: Record<number, number> = {};
-      for(let i=0; i<30; i++) volumeMap[i] = 0;
+      const uniqueLocs = Array.from(new Set(workstations.map(w => w.location).filter(Boolean)));
+      setLocations(uniqueLocs);
       
-      logs.forEach(log => {
-        const d = new Date(log.created_at);
-        const diffTime = Math.abs(now.getTime() - d.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        if (diffDays <= 30 && diffDays > 0) {
-          volumeMap[30 - diffDays]++;
-        }
-      });
-      const vData = [];
-      for(let i=0; i<30; i++) {
-        vData.push({ name: `${i+1}`, value: volumeMap[i] });
-      }
-      setVolumeData(vData);
+      const profiles = await api.getAllProfiles();
+      const uniqueTechs = profiles.map(p => `${p.first_name} ${p.last_name}`);
+      setTechnicians(uniqueTechs);
 
-      // Top 5 Rooms
-      const roomCounts: Record<string, { activeLogs: number, totalDaysOpen: number }> = {};
-      const wsMap = new Map(workstations.map(w => [w.id, w]));
+      setAllWorkstations(workstations);
+      setAllLogs(logs);
+      setAllChecklists(checklists);
       
-      logs.forEach(log => {
-        if (log.status !== 'Resolved') {
-          const ws = wsMap.get(log.workstation_id);
-          if (ws) {
-            const loc = ws.location;
-            if (!roomCounts[loc]) roomCounts[loc] = { activeLogs: 0, totalDaysOpen: 0 };
-            roomCounts[loc].activeLogs++;
-            
-            const diffTime = Math.abs(now.getTime() - new Date(log.created_at).getTime());
-            roomCounts[loc].totalDaysOpen += diffTime / (1000 * 60 * 60 * 24);
-          }
-        }
-      });
-
-      const topR = Object.entries(roomCounts)
-        .sort((a, b) => b[1].activeLogs - a[1].activeLogs)
-        .slice(0, 5)
-        .map(([location, data]) => {
-          const avgDays = (data.totalDaysOpen / data.activeLogs).toFixed(1);
-          let status = 'badged-green';
-          if (Number(avgDays) > 3) status = 'badged-red';
-          else if (Number(avgDays) > 1.5) status = 'badged-yellow';
-          return {
-            location,
-            logs: data.activeLogs,
-            days: avgDays,
-            status
-          };
-        });
-      setTopRooms(topR);
+      computeDashboardData(workstations, logs, checklists);
     }
 
-    fetchData();
-  }, []);
+    fetchInitialData();
+  }, []); // Run once on mount
+
+  const handleRunReport = () => {
+    computeDashboardData(allWorkstations, allLogs, allChecklists);
+  };
 
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6">
@@ -139,20 +204,31 @@ export default function Reports() {
       <div className="flex flex-wrap items-end gap-4 text-sm">
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Date Range</span>
-          <div className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-background w-[220px]">
-            <Calendar className="w-4 h-4 text-muted-foreground" />
-            <span className="flex-1 text-foreground font-medium">Oct 1 - Oct 22</span>
-            <button className="text-blue-600 hover:text-blue-700 bg-blue-50 p-1 rounded">
-              <Pencil className="w-4 h-4" />
-            </button>
+          <div className="relative w-56">
+            <select 
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value)}
+              className="w-full pl-10 pr-10 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium"
+            >
+              <option value="All Time">All Time</option>
+              <option value="Last 7 Days">Last 7 Days</option>
+              <option value="Last 30 Days">Last 30 Days</option>
+            </select>
+            <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Location</span>
           <div className="relative w-64">
-            <select className="w-full pl-4 pr-10 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium">
-              <option>All Labs</option>
+            <select 
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              className="w-full pl-4 pr-10 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium"
+            >
+              <option value="All Labs">All Labs</option>
+              {locations.map(loc => <option key={loc} value={loc}>{loc}</option>)}
             </select>
             <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           </div>
@@ -161,15 +237,23 @@ export default function Reports() {
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Filter by Technician</span>
           <div className="relative w-72">
-            <select className="w-full pl-4 pr-10 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium">
-              <option>John Doe</option>
+            <select 
+              value={techFilter}
+              onChange={(e) => setTechFilter(e.target.value)}
+              className="w-full pl-4 pr-10 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm appearance-none font-medium"
+            >
+              <option value="All Technicians">All Technicians</option>
+              {technicians.map(tech => <option key={tech} value={tech}>{tech}</option>)}
             </select>
             <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5 ml-auto">
-          <button className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 h-[42px] rounded-lg transition-colors shadow-sm text-sm">
+          <button 
+            onClick={handleRunReport}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 h-[42px] rounded-lg transition-colors shadow-sm text-sm"
+          >
             Run Report
           </button>
         </div>
