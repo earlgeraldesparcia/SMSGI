@@ -12,6 +12,7 @@ import NewChecklist from './pages/NewChecklist';
 import Reports from './pages/Reports';
 import Login from './pages/Login';
 import AdminPortal from './pages/AdminPortal';
+import AIChatbot from './components/AIChatbot';
 import { LayoutDashboard, Monitor, Search, Bell, ClipboardList, FileText, Wrench as WrenchIcon, LogOut } from 'lucide-react';
 import { Input } from './components/ui/Input';
 
@@ -268,6 +269,7 @@ function AppContent() {
           </Routes>
         </main>
       </div>
+      <AIChatbot />
     </div>
   );
 }
