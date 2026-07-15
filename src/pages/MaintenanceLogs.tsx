@@ -137,7 +137,8 @@ export default function MaintenanceLogs() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 ml-auto">
+        <div className="flex flex-col gap-1.5">
+          <span className="font-semibold text-foreground">Search</span>
           <div className="relative w-72">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input 
@@ -179,7 +180,6 @@ export default function MaintenanceLogs() {
           <table className="w-full text-left border-collapse min-w-[1100px]">
             <thead>
               <tr className="bg-gray-50/80 border-b border-border">
-                <th className="p-4 font-bold text-sm text-foreground">Log ID</th>
                 <th className="p-4 font-bold text-sm text-foreground">Workstation ID</th>
                 <th className="p-4 font-bold text-sm text-foreground">Location</th>
                 <th className="p-4 font-bold text-sm text-foreground">Description</th>
@@ -216,9 +216,6 @@ export default function MaintenanceLogs() {
                     onClick={() => setSelectedLog(log)}
                     className="cursor-pointer hover:bg-muted/30 transition-colors group"
                   >
-                    <td className="p-4 text-sm font-medium text-foreground">
-                      ML-{log.id.substring(0, 4)}
-                    </td>
                     <td className="p-4 text-sm text-foreground font-medium">
                       {displayWsId}
                     </td>
@@ -237,7 +234,7 @@ export default function MaintenanceLogs() {
               })}
               {filteredLogs.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="p-8 text-center text-muted-foreground">
                     No maintenance logs found matching your filters.
                   </td>
                 </tr>
@@ -259,10 +256,6 @@ export default function MaintenanceLogs() {
                 </button>
               </div>
               <div className="space-y-4 text-sm">
-                <div>
-                  <span className="font-semibold text-muted-foreground">Log ID:</span>
-                  <p className="font-medium text-foreground">ML-{selectedLog.id.substring(0, 4)}</p>
-                </div>
                 <div>
                   <span className="font-semibold text-muted-foreground">Workstation:</span>
                   <p className="font-medium text-foreground">

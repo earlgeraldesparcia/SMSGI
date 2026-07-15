@@ -177,7 +177,9 @@ export default function Dashboard() {
           <Card className="rounded-2xl border-border shadow-sm bg-card p-5">
             <div className="flex justify-between items-center mb-4">
               <h2 className="font-bold text-lg">Recent Logs Feed</h2>
-              <Button variant="outline" className="h-7 text-xs px-3 rounded-md shadow-none font-semibold">View All</Button>
+              <Link to="/maintenance-logs">
+                <Button variant="outline" className="h-7 text-xs px-3 rounded-md shadow-none font-semibold">View All</Button>
+              </Link>
             </div>
             <div className="space-y-4">
               {recentLogs.length > 0 ? recentLogs.slice(0, 4).map(log => {
@@ -187,9 +189,16 @@ export default function Dashboard() {
                     <div className="w-6 h-6 rounded bg-blue-50 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
                       <Settings className="w-3.5 h-3.5" />
                     </div>
-                    <p className="text-sm font-medium leading-tight pt-1">
-                      {ws?.asset_tag || log.workstation_id.slice(0, 8)}: {log.action_taken} - <span className="text-muted-foreground font-normal">{new Date(log.date_of_fix).toLocaleString()}</span>
-                    </p>
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <p className="text-sm font-medium leading-tight truncate">
+                        {ws?.asset_tag || log.workstation_id.slice(0, 8)}: <span className="font-normal text-muted-foreground">{log.problem_description || log.action_taken || 'Maintenance Task'}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {new Date(log.date_of_fix || log.created_at).toLocaleString('en-US', {
+                          month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+                        })}
+                      </p>
+                    </div>
                   </div>
                 );
               }) : (

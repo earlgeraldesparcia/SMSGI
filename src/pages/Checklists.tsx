@@ -282,7 +282,6 @@ export default function Checklists() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-border">
-                  <th className="p-3 px-4 font-bold text-sm text-foreground">Check List ID</th>
                   <th className="p-3 px-4 font-bold text-sm text-foreground">Date</th>
                   <th className="p-3 px-4 font-bold text-sm text-foreground">Workstation ID</th>
                   <th className="p-3 px-4 font-bold text-sm text-foreground">Location</th>
@@ -297,7 +296,6 @@ export default function Checklists() {
                     onClick={() => setSelectedCl(cl)}
                     className={`cursor-pointer hover:bg-muted/30 transition-colors ${selectedCl?.id === cl.id ? 'bg-blue-50/50' : ''}`}
                   >
-                    <td className="p-3 px-4 text-sm font-medium text-foreground">CL-{cl.id.substring(0, 4)}</td>
                     <td className="p-3 px-4 text-sm font-medium text-foreground">{formatDisplayDate(cl.date_of_check || cl.created_at)}</td>
                     <td className="p-3 px-4 text-sm font-medium">
                       <span className="text-blue-600 hover:underline">{cl.asset_tag}</span>
@@ -313,7 +311,7 @@ export default function Checklists() {
                 ))}
                 {filteredChecklists.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                    <td colSpan={5} className="p-8 text-center text-muted-foreground">
                       No checklists found matching your filters.
                     </td>
                   </tr>
