@@ -41,8 +41,8 @@ export default function AIChatbot() {
         if (id) {
           try {
             const [ws, logs] = await Promise.all([
-              api.getWorkstation(id),
-              api.getWorkstationLogs(id)
+              api.getWorkstationById(id),
+              api.getLogsByWorkstation(id)
             ]);
             if (ws) {
               ctx = `The technician is currently viewing the details page for workstation: ${ws.asset_tag} located in ${ws.location}. Device Type: ${ws.device_type}, OS: ${ws.os_version}. Recent status: ${ws.status}. `;

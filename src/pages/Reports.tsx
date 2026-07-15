@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { Calendar, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck, Download, FileText, FileSpreadsheet } from 'lucide-react';
+import { Calendar, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck, FileText, FileSpreadsheet } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
 import { api } from '../lib/api';
 
