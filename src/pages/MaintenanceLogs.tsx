@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { Link } from 'react-router-dom';
 import { api, type MaintenanceLog, type Workstation } from '../lib/api';
-import { Calendar, X, Search, Plus, ChevronDown } from 'lucide-react';
+import { Calendar, X, Search, Plus, ChevronDown, Pencil } from 'lucide-react';
 
 export default function MaintenanceLogs() {
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
@@ -293,7 +293,14 @@ export default function MaintenanceLogs() {
                   </p>
                 </div>
               </div>
-              <div className="mt-6 flex justify-end">
+              <div className="mt-6 flex justify-end gap-3">
+                <Link 
+                  to={`/maintenance-logs/${selectedLog.id}/edit`}
+                  className="px-4 py-2 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 border border-blue-600 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Edit Log
+                </Link>
                 <button 
                   onClick={() => setSelectedLog(null)}
                   className="px-4 py-2 text-sm font-medium text-foreground hover:bg-muted border border-border rounded-lg transition-colors"

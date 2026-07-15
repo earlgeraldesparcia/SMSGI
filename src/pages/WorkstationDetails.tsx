@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api, type Workstation, type MaintenanceLog, type Checklist } from '../lib/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Check, X, Minus, Pencil, Save } from 'lucide-react';
+import { Check, X, Minus, Pencil, Save, FileText, FileSpreadsheet } from 'lucide-react';
 
 function LogCard({ log }: { log: MaintenanceLog }) {
   const getStatusStyle = (status: string) => {
@@ -25,9 +25,14 @@ function LogCard({ log }: { log: MaintenanceLog }) {
           <h3 className="font-bold text-lg leading-tight">{formattedDate}</h3>
           <p className="text-sm text-muted-foreground mt-0.5">{log.technician_name}</p>
         </div>
-        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(log.status)}`}>
-          {log.status}
-        </span>
+        <div className="flex flex-col items-end gap-2">
+          <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(log.status)}`}>
+            {log.status}
+          </span>
+          <Link to={`/maintenance-logs/${log.id}/edit`} className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+            <Pencil className="w-3 h-3" /> Edit Log
+          </Link>
+        </div>
       </div>
 
       <div className="mb-4">
@@ -204,6 +209,55 @@ export default function WorkstationDetails() {
     }
   };
 
+  const handleExportPDF = () => {
+    if (!workstation) return;
+    import('jspdf').then(jsPDFModule => {
+      const jsPDF = jsPDFModule.default;
+      import('jspdf-autotable').then(autoTableModule => {
+        const autoTable = autoTableModule.default;
+        const doc = new jsPDF();
+        
+        doc.text(`Maintenance Report: ${workstation.asset_tag}`, 14, 15);
+        doc.setFontSize(10);
+        doc.text(`Location: ${workstation.location} | Device: ${workstation.device_type}`, 14, 22);
+
+        const tableData = logs.map(log => [
+          new Date(log.date_of_fix || log.created_at).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+          log.problem_description || 'N/A',
+          log.action_taken || 'N/A',
+          log.status,
+          log.technician_name || 'N/A'
+        ]);
+
+        autoTable(doc, {
+          startY: 30,
+          head: [['Date', 'Problem', 'Action Taken', 'Status', 'Technician']],
+          body: tableData,
+        });
+
+        doc.save(`${workstation.asset_tag}_report.pdf`);
+      });
+    });
+  };
+
+  const handleExportExcel = () => {
+    if (!workstation) return;
+    import('xlsx').then(XLSX => {
+      const exportData = logs.map(log => ({
+        Date: new Date(log.date_of_fix || log.created_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        Problem: log.problem_description || 'N/A',
+        'Action Taken': log.action_taken || 'N/A',
+        Status: log.status,
+        Technician: log.technician_name || 'N/A'
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Maintenance Logs");
+      XLSX.writeFile(workbook, `${workstation.asset_tag}_report.xlsx`);
+    });
+  };
+
   if (!workstation) {
     return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
   }
@@ -241,7 +295,15 @@ export default function WorkstationDetails() {
           <h1 className="text-[26px] font-bold tracking-tight text-foreground">Workstation Profile</h1>
           <p className="text-muted-foreground mt-0.5 text-sm">Full maintenance and hardware record</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={handleExportPDF} className="flex items-center gap-1.5 px-3 h-9 bg-red-50 text-red-600 hover:bg-red-100 font-medium rounded-xl transition-colors border border-red-200 text-sm shadow-sm">
+            <FileText className="w-4 h-4" />
+            PDF
+          </button>
+          <button onClick={handleExportExcel} className="flex items-center gap-1.5 px-3 h-9 bg-green-50 text-green-700 hover:bg-green-100 font-medium rounded-xl transition-colors border border-green-200 text-sm shadow-sm">
+            <FileSpreadsheet className="w-4 h-4" />
+            Excel
+          </button>
           {!isEditing && (
             <Button 
               onClick={() => setIsEditing(true)}

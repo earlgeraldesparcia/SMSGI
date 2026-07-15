@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Bot, User, Loader2 } from 'lucide-react';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { useLocation } from 'react-router-dom';
+import { api } from '../lib/api';
 
 // Replace with your actual Gemini API Key from Google AI Studio.
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
@@ -11,7 +13,9 @@ interface Message {
 }
 
 export default function AIChatbot() {
+  const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const [contextString, setContextString] = useState<string>('');
   const [messages, setMessages] = useState<Message[]>([
     { role: 'model', content: "Hello! I'm your IT Assistant. How can I help you fix something today?" }
   ]);
@@ -26,6 +30,42 @@ export default function AIChatbot() {
   useEffect(() => {
     scrollToBottom();
   }, [messages, isOpen]);
+
+  useEffect(() => {
+    const fetchContext = async () => {
+      let ctx = 'The user is currently browsing the application.';
+      
+      if (location.pathname.startsWith('/workstation/') && !location.pathname.includes('/new')) {
+        const parts = location.pathname.split('/');
+        const id = parts[2];
+        if (id) {
+          try {
+            const [ws, logs] = await Promise.all([
+              api.getWorkstation(id),
+              api.getWorkstationLogs(id)
+            ]);
+            if (ws) {
+              ctx = `The technician is currently viewing the details page for workstation: ${ws.asset_tag} located in ${ws.location}. Device Type: ${ws.device_type}, OS: ${ws.os_version}. Recent status: ${ws.status}. `;
+              if (logs && logs.length > 0) {
+                const recentLog = logs[0];
+                ctx += `Its most recent maintenance log was on ${new Date(recentLog.created_at).toLocaleDateString()} with status: ${recentLog.status}. Problem described: ${recentLog.problem_description || 'None'}.`;
+              }
+            }
+          } catch (e) {
+            console.error('Error fetching context:', e);
+          }
+        }
+      } else if (location.pathname === '/reports') {
+        ctx = 'The technician is currently viewing the Analytics and Reports dashboard.';
+      } else if (location.pathname === '/maintenance-logs') {
+        ctx = 'The technician is currently viewing the list of all Maintenance Logs.';
+      }
+      
+      setContextString(ctx);
+    };
+
+    fetchContext();
+  }, [location.pathname]);
 
   const handleSend = async () => {
     if (!input.trim()) return;
@@ -53,6 +93,8 @@ export default function AIChatbot() {
       // Create a prompt that includes context and the new question
       const systemPrompt = `You are an expert IT technician assistant working for Sisters of Mary School-Girlstown, Inc. 
 Your job is to help technicians troubleshoot hardware and software issues on workstations. Keep your answers concise, practical, and step-by-step.
+
+[Current Context: ${contextString}]
 
 User question: ${userMessage}`;
 

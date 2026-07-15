@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { Calendar, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck } from 'lucide-react';
+import { Calendar, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck, Download, FileText, FileSpreadsheet } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
 import { api } from '../lib/api';
 
@@ -196,10 +196,90 @@ export default function Reports() {
     computeDashboardData(allWorkstations, allLogs, allChecklists);
   };
 
+  const getFilteredLogs = () => {
+    return allLogs.filter(log => {
+      if (dateRange !== 'All Time' && log.created_at) {
+        const logDate = new Date(log.created_at);
+        const now = new Date();
+        const diffDays = (now.getTime() - logDate.getTime()) / (1000 * 3600 * 24);
+        if (dateRange === 'Last 7 Days' && diffDays > 7) return false;
+        if (dateRange === 'Last 30 Days' && diffDays > 30) return false;
+      }
+      if (techFilter !== 'All Technicians' && log.technician_name !== techFilter) return false;
+      if (locationFilter !== 'All Labs') {
+        const ws = allWorkstations.find(w => w.id === log.workstation_id);
+        if (ws?.location !== locationFilter) return false;
+      }
+      return true;
+    });
+  };
+
+  const handleExportPDF = () => {
+    import('jspdf').then(jsPDFModule => {
+      const jsPDF = jsPDFModule.default;
+      import('jspdf-autotable').then(autoTableModule => {
+        const autoTable = autoTableModule.default;
+        const doc = new jsPDF();
+        
+        doc.text('Maintenance Logs Report', 14, 15);
+        doc.setFontSize(10);
+        doc.text(`Date Range: ${dateRange} | Location: ${locationFilter} | Tech: ${techFilter}`, 14, 22);
+
+        const logs = getFilteredLogs();
+        const tableData = logs.map(log => [
+          new Date(log.created_at).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+          allWorkstations.find(w => w.id === log.workstation_id)?.asset_tag || log.workstation_id.slice(0,8),
+          log.problem_description || 'N/A',
+          log.status,
+          log.technician_name || 'N/A'
+        ]);
+
+        autoTable(doc, {
+          startY: 30,
+          head: [['Date', 'Workstation', 'Problem', 'Status', 'Technician']],
+          body: tableData,
+        });
+
+        doc.save('maintenance_report.pdf');
+      });
+    });
+  };
+
+  const handleExportExcel = () => {
+    import('xlsx').then(XLSX => {
+      const logs = getFilteredLogs();
+      const exportData = logs.map(log => ({
+        Date: new Date(log.created_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        'Workstation Asset': allWorkstations.find(w => w.id === log.workstation_id)?.asset_tag || log.workstation_id,
+        Problem: log.problem_description || 'N/A',
+        'Action Taken': log.action_taken || 'N/A',
+        Status: log.status,
+        Technician: log.technician_name || 'N/A'
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Maintenance Logs");
+      XLSX.writeFile(workbook, "maintenance_report.xlsx");
+    });
+  };
+
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6">
       {/* Header */}
-      <h1 className="text-[28px] font-bold tracking-tight text-foreground">IT Reports & Analytics</h1>
+      <div className="flex justify-between items-center">
+        <h1 className="text-[28px] font-bold tracking-tight text-foreground">IT Reports & Analytics</h1>
+        <div className="flex gap-2">
+          <button onClick={handleExportPDF} className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 font-medium rounded-lg transition-colors border border-red-200">
+            <FileText className="w-4 h-4" />
+            Export PDF
+          </button>
+          <button onClick={handleExportExcel} className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 hover:bg-green-100 font-medium rounded-lg transition-colors border border-green-200">
+            <FileSpreadsheet className="w-4 h-4" />
+            Export Excel
+          </button>
+        </div>
+      </div>
 
       {/* Filters Toolbar */}
       <div className="flex flex-wrap items-end gap-4 text-sm">

@@ -275,6 +275,33 @@ export const api = {
     return true;
   },
 
+  getMaintenanceLogById: async (id: string): Promise<MaintenanceLog | undefined> => {
+    const { data, error } = await supabase
+      .from('maintenance_logs')
+      .select('*')
+      .eq('id', id)
+      .single();
+    
+    if (error) {
+      console.error(`Error fetching log ${id}:`, error);
+      return undefined;
+    }
+    return data as MaintenanceLog;
+  },
+
+  updateMaintenanceLog: async (id: string, updates: Partial<MaintenanceLog>): Promise<boolean> => {
+    const { error } = await supabase
+      .from('maintenance_logs')
+      .update(updates)
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error updating log:', error);
+      return false;
+    }
+    return true;
+  },
+
   getRecentLogs: async (limit: number = 10): Promise<MaintenanceLog[]> => {
     const { data, error } = await supabase
       .from('maintenance_logs')

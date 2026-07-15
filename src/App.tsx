@@ -263,6 +263,7 @@ function AppContent() {
             <Route path="/workstation/:id/log/new" element={<NewMaintenanceLog />} />
             <Route path="/maintenance-logs" element={<MaintenanceLogs />} />
             <Route path="/maintenance-logs/new" element={<NewMaintenanceLog />} />
+            <Route path="/maintenance-logs/:logId/edit" element={<NewMaintenanceLog />} />
             <Route path="/checklists" element={<Checklists />} />
             <Route path="/checklists/new" element={<NewChecklist />} />
             <Route path="/reports" element={<Reports />} />

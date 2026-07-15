@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { api, type Workstation, type UserProfile, type LogStatus } from '../lib/api';
 
 export default function NewMaintenanceLog() {
-  const { id } = useParams<{ id: string }>();
+  const { id, logId } = useParams<{ id?: string, logId?: string }>();
   const navigate = useNavigate();
 
   const [workstations, setWorkstations] = useState<Workstation[]>([]);
@@ -19,7 +19,7 @@ export default function NewMaintenanceLog() {
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     return now.toISOString().slice(0, 16);
   });
-  const [status, setStatus] = useState<LogStatus>('Ongoing');
+  const [status, setStatus] = useState<LogStatus>('Pending Parts');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,6 +47,24 @@ export default function NewMaintenanceLog() {
       }
     });
   }, [id]);
+
+  useEffect(() => {
+    if (logId) {
+      api.getMaintenanceLogById(logId).then(log => {
+        if (log) {
+          setSelectedWsId(log.workstation_id);
+          setSelectedTechnicians(log.technician_name.split(', '));
+          setProblemDescription(log.problem_description || '');
+          setActionTaken(log.action_taken === 'None' ? '' : (log.action_taken || ''));
+          const d = new Date(log.date_of_fix || log.created_at);
+          d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+          setLogDate(d.toISOString().slice(0, 16));
+          
+          setStatus(log.status as LogStatus);
+        }
+      });
+    }
+  }, [logId]);
 
   const selectedWs = workstations.find(ws => ws.id === selectedWsId);
   let parsedSpecs: any = {};
@@ -77,7 +95,9 @@ export default function NewMaintenanceLog() {
       status: status
     };
 
-    const success = await api.createMaintenanceLog(logData);
+    const success = logId 
+      ? await api.updateMaintenanceLog(logId, logData)
+      : await api.createMaintenanceLog(logData);
     setIsSubmitting(false);
 
     if (success) {
@@ -90,7 +110,9 @@ export default function NewMaintenanceLog() {
   return (
     <div className="w-full max-w-[1200px] mx-auto space-y-6">
       <div className="bg-card rounded-xl border border-border shadow-sm p-8">
-        <h2 className="text-xl font-bold text-foreground mb-6">Add New Maintenance Log Entry</h2>
+        <h2 className="text-xl font-bold text-foreground mb-6">
+          {logId ? 'Edit Maintenance Log Entry' : 'Add New Maintenance Log Entry'}
+        </h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-8">
           {/* Left Column */}
@@ -181,13 +203,14 @@ export default function NewMaintenanceLog() {
             </div>
 
             <div className="flex items-center gap-3 pt-4">
-              <button 
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2 rounded-lg transition-colors shadow-sm text-sm disabled:opacity-50"
-              >
-                {isSubmitting ? 'Submitting...' : 'Submit Log'}
-              </button>
+              <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Saving...' : (logId ? 'Save Changes' : 'Submit Log')}
+                </button>
               <Link to="/maintenance-logs" className="bg-white hover:bg-gray-50 text-foreground border border-border font-medium px-5 py-2 rounded-lg transition-colors shadow-sm text-sm">
                 Cancel
               </Link>
@@ -212,11 +235,17 @@ export default function NewMaintenanceLog() {
 
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-foreground">Log Date & Time <span className="text-red-500">*</span></label>
-                <div className="relative">
+                <div className="flex gap-2">
                   <input 
-                    type="datetime-local" 
-                    value={logDate}
-                    onChange={(e) => setLogDate(e.target.value)}
+                    type="date" 
+                    value={logDate.split('T')[0]}
+                    onChange={(e) => setLogDate(`${e.target.value}T${logDate.split('T')[1] || '12:00'}`)}
+                    className="w-full px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm" 
+                  />
+                  <input 
+                    type="time" 
+                    value={logDate.split('T')[1] || ''}
+                    onChange={(e) => setLogDate(`${logDate.split('T')[0]}T${e.target.value}`)}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm" 
                   />
                 </div>
