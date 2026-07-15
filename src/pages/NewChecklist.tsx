@@ -30,9 +30,24 @@ export default function NewChecklist() {
       setWorkstations(data);
       if (data.length > 0) setSelectedWsId(data[0].id);
     });
-    api.getAllProfiles().then(data => {
-      setProfiles(data);
-      if (data.length > 0) setTechnicianName(`${data[0].first_name} ${data[0].last_name}`);
+    Promise.all([
+      api.getAllProfiles(),
+      api.getSession()
+    ]).then(([profilesData, sessionData]) => {
+      setProfiles(profilesData);
+      
+      const user = sessionData?.data?.session?.user;
+      let matchedProfile = null;
+      
+      if (user) {
+        matchedProfile = profilesData.find(p => p.id === user.id);
+      }
+      
+      if (matchedProfile) {
+        setTechnicianName(`${matchedProfile.first_name} ${matchedProfile.last_name}`);
+      } else if (profilesData.length > 0) {
+        setTechnicianName(`${profilesData[0].first_name} ${profilesData[0].last_name}`);
+      }
     });
   }, []);
 

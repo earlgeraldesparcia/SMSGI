@@ -7,6 +7,13 @@ export default function Checklists() {
   const [checklists, setChecklists] = useState<any[]>([]);
   const [selectedCl, setSelectedCl] = useState<any>(null);
 
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState('All Time');
+  const [locationFilter, setLocationFilter] = useState('All Labs/Rooms');
+  const [techFilter, setTechFilter] = useState('All Technicians');
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+
   // Form State
   const [monitor, setMonitor] = useState<'Pass' | 'Fail' | 'NA'>('NA');
   const [keyboard, setKeyboard] = useState<'Pass' | 'Fail' | 'NA'>('NA');
@@ -112,6 +119,40 @@ export default function Checklists() {
     }
   };
 
+  const uniqueLocations = Array.from(new Set(checklists.map(c => c.location).filter(Boolean)));
+  const uniqueTechs = Array.from(new Set(checklists.map(c => c.technician_name).filter(Boolean)));
+
+  const filteredChecklists = checklists.filter(cl => {
+    // Search filter
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const wsId = cl.asset_tag || '';
+      if (!wsId.toLowerCase().includes(q) && !cl.id.toLowerCase().includes(q)) return false;
+    }
+
+    // Date filter
+    if (dateFilter !== 'All Time' && (cl.date_of_check || cl.created_at)) {
+      const clDate = new Date(cl.date_of_check || cl.created_at);
+      const now = new Date();
+      const diffTime = Math.abs(now.getTime() - clDate.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      
+      if (dateFilter === 'Last 7 Days' && diffDays > 7) return false;
+      if (dateFilter === 'Last 30 Days' && diffDays > 30) return false;
+    }
+
+    // Location filter
+    if (locationFilter !== 'All Labs/Rooms' && cl.location !== locationFilter) return false;
+
+    // Tech filter
+    if (techFilter !== 'All Technicians' && cl.technician_name !== techFilter) return false;
+
+    // Status filter
+    if (statusFilter && cl.status !== statusFilter) return false;
+
+    return true;
+  });
+
   return (
     <div className="w-full max-w-[1500px] mx-auto space-y-6">
       {/* Header */}
@@ -128,34 +169,102 @@ export default function Checklists() {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input 
                   type="text" 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search Checklists" 
-                  className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
+                  className="w-full pl-9 pr-8 py-1.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
                 />
+                {searchQuery && (
+                  <button 
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-red-600 rounded-md transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
             
             <div className="flex flex-col gap-1">
               <span className="text-sm font-semibold text-foreground">Filter by</span>
               <div className="flex gap-2">
-                <button className="px-3 py-1.5 rounded-lg border border-border bg-background flex items-center gap-2 text-sm font-medium hover:bg-muted transition-colors">
-                  Date <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                </button>
-                <button className="px-3 py-1.5 rounded-lg border border-border bg-background flex items-center gap-2 text-sm font-medium hover:bg-muted transition-colors">
-                  Lab/Room <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                </button>
-                <button className="px-3 py-1.5 rounded-lg border border-border bg-background flex items-center gap-2 text-sm font-medium hover:bg-muted transition-colors">
-                  Technician <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                </button>
+                <div className="relative">
+                  <select
+                    value={dateFilter}
+                    onChange={(e) => setDateFilter(e.target.value)}
+                    className="pl-3 pr-8 py-1.5 rounded-lg border border-border bg-background text-sm font-medium hover:bg-muted transition-colors appearance-none cursor-pointer outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="All Time">Date</option>
+                    <option value="Last 7 Days">Last 7 Days</option>
+                    <option value="Last 30 Days">Last 30 Days</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                
+                <div className="relative">
+                  <select
+                    value={locationFilter}
+                    onChange={(e) => setLocationFilter(e.target.value)}
+                    className="pl-3 pr-8 py-1.5 rounded-lg border border-border bg-background text-sm font-medium hover:bg-muted transition-colors appearance-none cursor-pointer outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="All Labs/Rooms">Lab/Room</option>
+                    {uniqueLocations.map(loc => (
+                      <option key={loc} value={loc}>{loc}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                <div className="relative">
+                  <select
+                    value={techFilter}
+                    onChange={(e) => setTechFilter(e.target.value)}
+                    className="pl-3 pr-8 py-1.5 rounded-lg border border-border bg-background text-sm font-medium hover:bg-muted transition-colors appearance-none cursor-pointer outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="All Technicians">Technician</option>
+                    {uniqueTechs.map(tech => (
+                      <option key={tech} value={tech}>{tech}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-sm font-semibold text-foreground">Status</span>
               <div className="flex gap-2 p-1 border border-border rounded-lg bg-background">
-                <span className="px-2 py-0.5 bg-emerald-200/60 text-emerald-800 rounded-md text-sm font-medium cursor-pointer">Completed</span>
-                <span className="px-2 py-0.5 bg-amber-200/60 text-amber-800 rounded-md text-sm font-medium cursor-pointer">Pending</span>
+                <span 
+                  onClick={() => setStatusFilter(statusFilter === 'Completed' ? null : 'Completed')}
+                  className={`px-2 py-0.5 rounded-md text-sm font-medium cursor-pointer transition-colors ${statusFilter === 'Completed' ? 'bg-emerald-200/60 text-emerald-800' : 'text-muted-foreground hover:bg-muted'}`}
+                >
+                  Completed
+                </span>
+                <span 
+                  onClick={() => setStatusFilter(statusFilter === 'Pending' ? null : 'Pending')}
+                  className={`px-2 py-0.5 rounded-md text-sm font-medium cursor-pointer transition-colors ${statusFilter === 'Pending' ? 'bg-amber-200/60 text-amber-800' : 'text-muted-foreground hover:bg-muted'}`}
+                >
+                  Pending
+                </span>
               </div>
             </div>
+
+            {(searchQuery || dateFilter !== 'All Time' || locationFilter !== 'All Labs/Rooms' || techFilter !== 'All Technicians' || statusFilter) && (
+              <div className="flex flex-col gap-1 ml-auto">
+                <button 
+                  onClick={() => {
+                    setSearchQuery('');
+                    setDateFilter('All Time');
+                    setLocationFilter('All Labs/Rooms');
+                    setTechFilter('All Technicians');
+                    setStatusFilter(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-sm font-medium transition-colors border border-transparent hover:border-red-100"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Subheader */}
@@ -181,7 +290,7 @@ export default function Checklists() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-white">
-                {checklists.map((cl) => (
+                {filteredChecklists.map((cl) => (
                   <tr 
                     key={cl.id} 
                     onClick={() => setSelectedCl(cl)}
@@ -201,10 +310,10 @@ export default function Checklists() {
                     </td>
                   </tr>
                 ))}
-                {checklists.length === 0 && (
+                {filteredChecklists.length === 0 && (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                      No checklists found
+                      No checklists found matching your filters.
                     </td>
                   </tr>
                 )}

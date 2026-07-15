@@ -6,6 +6,13 @@ import { Calendar, Pencil, X, Search, Plus, ChevronDown } from 'lucide-react';
 export default function MaintenanceLogs() {
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
   const [workstations, setWorkstations] = useState<Record<string, Workstation>>({});
+  const [selectedLog, setSelectedLog] = useState<MaintenanceLog | null>(null);
+
+  // Filter states
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [techFilter, setTechFilter] = useState('All');
+  const [dateRange, setDateRange] = useState('All Time');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -24,13 +31,45 @@ export default function MaintenanceLogs() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Resolved': return 'bg-emerald-100 text-emerald-800';
+      case 'Resolved': return 'bg-emerald-100 text-emerald-800';
       case 'Pending Parts': return 'bg-amber-200 text-amber-800';
       case 'Open': return 'bg-red-200 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
 
+  const uniqueTechs = Array.from(new Set(logs.map(l => l.technician_name).filter(Boolean)));
 
+  const filteredLogs = logs.filter(log => {
+    // Status filter
+    if (statusFilter !== 'All' && log.status !== statusFilter) return false;
+
+    // Tech filter
+    if (techFilter !== 'All' && log.technician_name !== techFilter) return false;
+
+    // Search filter
+    if (searchQuery) {
+      const ws = workstations[log.workstation_id];
+      const wsId = ws?.asset_tag || log.workstation_id;
+      const searchLower = searchQuery.toLowerCase();
+      if (!wsId.toLowerCase().includes(searchLower) && !log.problem_description.toLowerCase().includes(searchLower)) {
+        return false;
+      }
+    }
+
+    // Date filter
+    if (dateRange !== 'All Time' && log.date_of_fix) {
+      const logDate = new Date(log.date_of_fix);
+      const now = new Date();
+      const diffTime = Math.abs(now.getTime() - logDate.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      
+      if (dateRange === 'Last 7 Days' && diffDays > 7) return false;
+      if (dateRange === 'Last 30 Days' && diffDays > 30) return false;
+    }
+
+    return true;
+  });
 
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6">
@@ -41,36 +80,57 @@ export default function MaintenanceLogs() {
       <div className="flex flex-wrap items-end gap-4 text-sm">
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Date Range</span>
-          <div className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-background w-[220px]">
-            <Calendar className="w-4 h-4 text-muted-foreground" />
-            <span className="flex-1 text-foreground font-medium">Oct 15 - Oct 22</span>
-            <button className="text-blue-600 hover:text-blue-700 bg-blue-50 p-1 rounded">
-              <Pencil className="w-4 h-4" />
-            </button>
+          <div className="relative w-48">
+            <select 
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm font-medium appearance-none cursor-pointer"
+            >
+              <option value="All Time">All Time</option>
+              <option value="Last 7 Days">Last 7 Days</option>
+              <option value="Last 30 Days">Last 30 Days</option>
+            </select>
+            <Calendar className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Status</span>
           <div className="flex items-center gap-1.5 p-1 border border-border rounded-lg bg-background h-[42px] px-1.5">
-            <span className="px-3 py-1 bg-blue-100/50 text-blue-700 border border-blue-200 rounded-md font-medium cursor-pointer transition-colors">All</span>
-            <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-md font-medium cursor-pointer transition-colors">Resolved</span>
-            <span className="px-3 py-1 bg-amber-200 text-amber-800 rounded-md font-medium cursor-pointer transition-colors">Pending Parts</span>
-            <span className="px-3 py-1 bg-red-200 text-red-800 rounded-md font-medium cursor-pointer transition-colors">Open</span>
+            {['All', 'Resolved', 'Pending Parts', 'Open'].map(status => (
+              <span 
+                key={status}
+                onClick={() => setStatusFilter(status)}
+                className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                  statusFilter === status 
+                    ? (status === 'All' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 
+                       status === 'Resolved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                       status === 'Pending Parts' ? 'bg-amber-200 text-amber-800 border border-amber-300' :
+                       'bg-red-200 text-red-800 border border-red-300')
+                    : 'text-muted-foreground hover:bg-muted border border-transparent'
+                }`}
+              >
+                {status}
+              </span>
+            ))}
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-foreground">Technician</span>
-          <div className="flex items-center gap-1.5 px-2 py-1.5 border border-border rounded-lg bg-background w-[320px] h-[42px]">
-            <span className="flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md text-foreground font-medium text-xs">
-              John Doe <X className="w-3 h-3 text-muted-foreground hover:text-foreground cursor-pointer ml-1" />
-            </span>
-            <span className="flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-md text-foreground font-medium text-xs">
-              Jane Smith <X className="w-3 h-3 text-muted-foreground hover:text-foreground cursor-pointer ml-1" />
-            </span>
-            <span className="text-muted-foreground ml-1">et...</span>
-            <ChevronDown className="w-4 h-4 ml-auto text-muted-foreground" />
+          <div className="relative w-64">
+            <select 
+              value={techFilter}
+              onChange={(e) => setTechFilter(e.target.value)}
+              className="w-full pl-3 pr-8 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm font-medium appearance-none cursor-pointer"
+            >
+              <option value="All">All Technicians</option>
+              {uniqueTechs.map(tech => (
+                <option key={tech} value={tech}>{tech}</option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
@@ -79,9 +139,25 @@ export default function MaintenanceLogs() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input 
               type="text" 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Workstation ID/Problem" 
-              className="w-full pl-9 pr-4 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm placeholder:text-muted-foreground"
+              className="w-full pl-9 pr-9 py-2 h-[42px] rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm placeholder:text-muted-foreground"
             />
+            {(statusFilter !== 'All' || techFilter !== 'All' || dateRange !== 'All Time' || searchQuery) && (
+              <button 
+                onClick={() => {
+                  setStatusFilter('All');
+                  setTechFilter('All');
+                  setDateRange('All Time');
+                  setSearchQuery('');
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-red-600 rounded-md transition-colors"
+                title="Clear all filters"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -108,11 +184,10 @@ export default function MaintenanceLogs() {
                 <th className="p-4 font-bold text-sm text-foreground">Date & Time</th>
                 <th className="p-4 font-bold text-sm text-foreground">Action Taken</th>
                 <th className="p-4 font-bold text-sm text-foreground">Status</th>
-                <th className="p-4 font-bold text-sm text-foreground">Checklist Report</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
-              {logs.map((log) => {
+              {filteredLogs.map((log) => {
                 const ws = workstations[log.workstation_id];
                 const displayWsId = ws?.asset_tag || log.workstation_id.substring(0, 8);
                 const displayLocation = ws?.location || '-';
@@ -133,7 +208,11 @@ export default function MaintenanceLogs() {
                 }
 
                 return (
-                  <tr key={log.id} className="hover:bg-muted/30 transition-colors group">
+                  <tr 
+                    key={log.id} 
+                    onClick={() => setSelectedLog(log)}
+                    className="cursor-pointer hover:bg-muted/30 transition-colors group"
+                  >
                     <td className="p-4 text-sm font-medium text-foreground">
                       ML-{log.id.substring(0, 4)}
                     </td>
@@ -150,18 +229,13 @@ export default function MaintenanceLogs() {
                         {log.status}
                       </span>
                     </td>
-                    <td className="p-4 text-sm">
-                      <Link to={`/workstation/${log.workstation_id}`} className="text-blue-600 font-bold hover:underline">
-                        View Checklist Report
-                      </Link>
-                    </td>
                   </tr>
                 );
               })}
-              {logs.length === 0 && (
+              {filteredLogs.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="p-8 text-center text-muted-foreground">
-                    No maintenance logs found
+                  <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                    No maintenance logs found matching your filters.
                   </td>
                 </tr>
               )}
@@ -169,6 +243,72 @@ export default function MaintenanceLogs() {
           </table>
         </div>
       </div>
+
+      {/* Log Details Modal */}
+      {selectedLog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-card rounded-xl shadow-xl w-full max-w-lg overflow-hidden border border-border">
+            <div className="p-6">
+              <div className="flex justify-between items-start mb-4">
+                <h3 className="text-xl font-bold text-foreground">Maintenance Log Details</h3>
+                <button onClick={() => setSelectedLog(null)} className="text-muted-foreground hover:text-foreground">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="space-y-4 text-sm">
+                <div>
+                  <span className="font-semibold text-muted-foreground">Log ID:</span>
+                  <p className="font-medium text-foreground">ML-{selectedLog.id.substring(0, 4)}</p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Workstation:</span>
+                  <p className="font-medium text-foreground">
+                    {workstations[selectedLog.workstation_id]?.asset_tag || selectedLog.workstation_id.substring(0, 8)}
+                    {workstations[selectedLog.workstation_id]?.location && ` (${workstations[selectedLog.workstation_id].location})`}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Problem Description:</span>
+                  <p className="font-medium text-foreground whitespace-pre-wrap">{selectedLog.problem_description}</p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Action Taken:</span>
+                  <p className="font-medium text-foreground whitespace-pre-wrap">{selectedLog.action_taken}</p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Technician:</span>
+                  <p className="font-medium text-foreground">{selectedLog.technician_name}</p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Date:</span>
+                  <p className="font-medium text-foreground">
+                    {new Date(selectedLog.date_of_fix).toLocaleString('en-US', {
+                      month: 'short', day: 'numeric', year: 'numeric',
+                      hour: 'numeric', minute: '2-digit', hour12: true
+                    })}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-semibold text-muted-foreground">Status:</span>
+                  <p className="mt-1">
+                    <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${getStatusColor(selectedLog.status)}`}>
+                      {selectedLog.status}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <div className="mt-6 flex justify-end">
+                <button 
+                  onClick={() => setSelectedLog(null)}
+                  className="px-4 py-2 text-sm font-medium text-foreground hover:bg-muted border border-border rounded-lg transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
