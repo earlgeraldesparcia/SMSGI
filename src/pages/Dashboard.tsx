@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Workstation, type MaintenanceLog, type Checklist } from '../lib/api';
+import { api, type Workstation, type MaintenanceLog } from '../lib/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Monitor, CheckCircle2, Wrench, XCircle, Plus, Settings } from 'lucide-react';

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Calendar, Pencil, ChevronDown, Monitor, Clock, Settings2, ClipboardCheck } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
-import { api, type Workstation, type MaintenanceLog } from '../lib/api';
+import { api } from '../lib/api';
 
 export default function Reports() {
   const [totalWorkstations, setTotalWorkstations] = useState(0);

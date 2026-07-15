@@ -45,7 +45,7 @@ export default function AdminPortal() {
     setCreating(true);
     setErrorMsg('');
     
-    const { data, error } = await api.signUpTechnician(email, password, firstName, lastName, role);
+    const { error } = await api.signUpTechnician(email, password, firstName, lastName, role);
     
     setCreating(false);
     

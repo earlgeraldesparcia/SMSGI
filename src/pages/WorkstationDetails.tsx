@@ -43,7 +43,7 @@ function LogCard({ log }: { log: MaintenanceLog }) {
   );
 }
 
-function ChecklistCard({ checklist, workstationId }: { checklist: Checklist | null, workstationId: string }) {
+function ChecklistCard({ checklist }: { checklist: Checklist | null }) {
   if (!checklist) {
     return (
       <Card className="rounded-xl shadow-sm border-border p-6 bg-card sticky top-6">
@@ -412,7 +412,7 @@ export default function WorkstationDetails() {
 
         {/* Right Column (Checklist) */}
         <div className="lg:col-span-4">
-          <ChecklistCard checklist={checklist} workstationId={workstation.id} />
+          <ChecklistCard checklist={checklist} />
         </div>
       </div>
     </div>

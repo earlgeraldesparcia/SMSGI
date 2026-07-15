@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, ChevronDown, User, Plus } from 'lucide-react';
+import { ChevronDown, User, Plus } from 'lucide-react';
 import { api, type Workstation, type UserProfile } from '../lib/api';
 
 export default function NewChecklist() {

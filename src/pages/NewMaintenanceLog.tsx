@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Calendar, ChevronDown, Search } from 'lucide-react';
-import { api, type Workstation, type UserProfile, type Checklist } from '../lib/api';
+import { ChevronDown } from 'lucide-react';
+import { api, type Workstation, type UserProfile } from '../lib/api';
 
 export default function NewMaintenanceLog() {
   const { id } = useParams<{ id: string }>();

@@ -233,8 +233,7 @@ export const api = {
   },
 
   createMaintenanceLog: async (
-    log: Omit<MaintenanceLog, 'id' | 'created_at'>,
-    checklist?: any // kept for backwards compatibility but ignored
+    log: Omit<MaintenanceLog, 'id' | 'created_at'>
   ): Promise<boolean> => {
     // Insert log
     const { data: logData, error: logError } = await supabase
