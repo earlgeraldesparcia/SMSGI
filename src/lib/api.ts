@@ -166,6 +166,19 @@ export const api = {
     return true;
   },
 
+  deleteWorkstation: async (id: string): Promise<boolean> => {
+    const { error } = await supabase
+      .from('workstations')
+      .delete()
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error deleting workstation:', error);
+      return false;
+    }
+    return true;
+  },
+
   getLocations: async (): Promise<string[]> => {
     const { data, error } = await supabase
       .from('locations')

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, type Workstation, type MaintenanceLog } from '../lib/api';
-import { Search, ChevronDown, ArrowUpDown, Filter, Trash2, Plus } from 'lucide-react';
+import { Search, ChevronDown, ArrowUpDown, Trash2, Plus } from 'lucide-react';
 
 export default function Workstations() {
   const [workstations, setWorkstations] = useState<Workstation[]>([]);
@@ -10,9 +10,21 @@ export default function Workstations() {
   const [user, setUser] = useState<any>(null);
 
   // Filter states
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState('');
+
+  useEffect(() => {
+    if (initialSearch) {
+      setSearchQuery(initialSearch);
+    }
+  }, [initialSearch]);
   const [locationFilter, setLocationFilter] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     api.getSession().then(({ data }) => setUser(data?.session?.user));
@@ -27,7 +39,49 @@ export default function Workstations() {
     const matchesStatus = statusFilter ? ws.status === statusFilter : true;
     const matchesLocation = locationFilter ? ws.location === locationFilter : true;
     return matchesSearch && matchesStatus && matchesLocation;
+  }).sort((a, b) => {
+    if (sortDirection === 'asc') {
+      return a.asset_tag.localeCompare(b.asset_tag);
+    } else {
+      return b.asset_tag.localeCompare(a.asset_tag);
+    }
   });
+
+  const toggleSort = () => setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+
+  const toggleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.checked) {
+      setSelectedIds(new Set(filteredWorkstations.map(ws => ws.id)));
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    const newSet = new Set(selectedIds);
+    if (newSet.has(id)) {
+      newSet.delete(id);
+    } else {
+      newSet.add(id);
+    }
+    setSelectedIds(newSet);
+  };
+
+  const confirmDelete = async () => {
+    setIsDeleting(true);
+    let successCount = 0;
+    for (const id of selectedIds) {
+      const success = await api.deleteWorkstation(id);
+      if (success) successCount++;
+    }
+
+    if (successCount > 0) {
+      setWorkstations(prev => prev.filter(ws => !selectedIds.has(ws.id)));
+      setSelectedIds(new Set());
+    }
+    setIsDeleting(false);
+    setIsDeleteModalOpen(false);
+  };
 
   const firstName = user?.user_metadata?.first_name || 'Guest';
   const role = user?.user_metadata?.role || 'Technician';
@@ -130,6 +184,10 @@ export default function Workstations() {
                   setSearchQuery('');
                   setStatusFilter('');
                   setLocationFilter('');
+                  if (searchParams.has('search')) {
+                    searchParams.delete('search');
+                    setSearchParams(searchParams);
+                  }
                 }}
                 className="px-3 py-2 rounded-lg text-red-600 hover:bg-red-50 text-sm font-medium transition-colors"
               >
@@ -139,13 +197,14 @@ export default function Workstations() {
           </div>
 
           <div className="flex gap-2 ml-auto">
-            <button className="p-2 rounded-lg border border-border bg-background hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-              <ArrowUpDown className="w-4 h-4" />
+            <button onClick={toggleSort} className="p-2 rounded-lg border border-border bg-background hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <ArrowUpDown className={`w-4 h-4 transition-transform ${sortDirection === 'desc' ? 'rotate-180' : ''}`} />
             </button>
-            <button className="p-2 rounded-lg border border-border bg-background hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-              <Filter className="w-4 h-4" />
-            </button>
-            <button className="p-2 rounded-lg border border-border bg-background hover:bg-muted transition-colors text-muted-foreground hover:text-red-500">
+            <button 
+              onClick={() => setIsDeleteModalOpen(true)} 
+              disabled={selectedIds.size === 0} 
+              className={`p-2 rounded-lg border border-border bg-background transition-colors ${selectedIds.size === 0 ? 'opacity-50 cursor-not-allowed text-muted-foreground' : 'text-red-500 hover:bg-red-50 hover:border-red-200'}`}
+            >
               <Trash2 className="w-4 h-4" />
             </button>
           </div>
@@ -157,11 +216,16 @@ export default function Workstations() {
             <thead>
               <tr className="border-b border-border bg-gray-50/50">
                 <th className="p-4 font-semibold text-sm w-12 text-center">
-                  <input type="checkbox" className="rounded border-gray-300 w-4 h-4 accent-blue-600" />
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 w-4 h-4 accent-blue-600"
+                    checked={filteredWorkstations.length > 0 && selectedIds.size === filteredWorkstations.length}
+                    onChange={toggleSelectAll}
+                  />
                 </th>
-                <th className="p-4 font-semibold text-sm cursor-pointer hover:bg-muted/50 transition-colors whitespace-nowrap">
+                <th onClick={toggleSort} className="p-4 font-semibold text-sm cursor-pointer hover:bg-muted/50 transition-colors whitespace-nowrap">
                   <div className="flex items-center gap-1.5">
-                    Asset Tag <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
+                    Asset Tag <ArrowUpDown className={`w-3 h-3 text-muted-foreground transition-transform ${sortDirection === 'desc' ? 'rotate-180' : ''}`} />
                   </div>
                 </th>
                 <th className="p-4 font-semibold text-sm">Type</th>
@@ -177,7 +241,12 @@ export default function Workstations() {
               {filteredWorkstations.map((ws) => (
                 <tr key={ws.id} className="hover:bg-muted/30 transition-colors group">
                   <td className="p-4 text-center">
-                    <input type="checkbox" className="rounded border-gray-300 w-4 h-4 accent-blue-600" />
+                    <input 
+                      type="checkbox" 
+                      className="rounded border-gray-300 w-4 h-4 accent-blue-600"
+                      checked={selectedIds.has(ws.id)}
+                      onChange={() => toggleSelect(ws.id)}
+                    />
                   </td>
                   <td className="p-4">
                     <Link to={`/workstation/${ws.id}`} className="text-blue-600 font-medium hover:underline text-sm uppercase">
@@ -222,6 +291,36 @@ export default function Workstations() {
           </table>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-card rounded-xl shadow-xl w-full max-w-md overflow-hidden border border-border">
+            <div className="p-6">
+              <h3 className="text-lg font-bold text-foreground mb-2">Delete Workstations</h3>
+              <p className="text-sm text-muted-foreground mb-6">
+                Are you sure you want to delete {selectedIds.size} workstation(s)? This action cannot be undone.
+              </p>
+              <div className="flex justify-end gap-3">
+                <button 
+                  onClick={() => setIsDeleteModalOpen(false)}
+                  disabled={isDeleting}
+                  className="px-4 py-2 text-sm font-medium text-foreground hover:bg-muted border border-border rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={confirmDelete}
+                  disabled={isDeleting}
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors flex items-center gap-2"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

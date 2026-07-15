@@ -20,8 +20,70 @@ function AppContent() {
   const navigate = useNavigate();
   const isDashboard = location.pathname === '/';
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [globalSearch, setGlobalSearch] = useState('');
+
+  useEffect(() => {
+    async function loadNotifications() {
+      try {
+        const [workstations, logs, checklists] = await Promise.all([
+          api.getWorkstations(),
+          api.getAllLogs(),
+          api.getAllChecklists()
+        ]);
+        
+        const newNotifications: any[] = [];
+        
+        // 1. Down Workstations
+        const downWorkstations = workstations.filter(w => w.status === 'Down');
+        downWorkstations.forEach(ws => {
+          newNotifications.push({
+            id: `ws-${ws.id}`,
+            type: 'alert',
+            title: 'Workstation Down',
+            message: `${ws.asset_tag} (${ws.location}) is down.`,
+            link: `/workstation/${ws.id}`,
+            date: ws.created_at
+          });
+        });
+
+        // 2. Open/Pending Logs
+        const pendingLogs = logs.filter(l => l.status === 'Open' || l.status === 'Pending Parts');
+        pendingLogs.forEach(log => {
+          newNotifications.push({
+            id: `log-${log.id}`,
+            type: 'warning',
+            title: `Log: ${log.status}`,
+            message: `Needs attention on ${workstations.find(w => w.id === log.workstation_id)?.asset_tag || 'Unknown'}.`,
+            link: `/maintenance-logs`,
+            date: log.date_of_fix
+          });
+        });
+
+        // 3. Pending Checklists
+        const pendingChecklists = checklists.filter(c => c.status === 'Pending');
+        pendingChecklists.forEach(cl => {
+          newNotifications.push({
+            id: `chk-${cl.id}`,
+            type: 'info',
+            title: 'Pending Checklist',
+            message: `Checklist for ${workstations.find(w => w.id === cl.workstation_id)?.asset_tag || 'Unknown'}.`,
+            link: `/checklists`,
+            date: cl.created_at
+          });
+        });
+
+        newNotifications.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+        setNotifications(newNotifications);
+      } catch (err) {
+        console.error("Error loading notifications:", err);
+      }
+    }
+    loadNotifications();
+  }, []);
 
   useEffect(() => {
     async function loadUser() {
@@ -87,13 +149,72 @@ function AppContent() {
         {/* Header */}
         <header className="h-20 bg-background flex items-center justify-end px-10 shrink-0">
           <div className="flex items-center gap-6">
-            <button className="relative text-muted-foreground hover:text-foreground transition-colors">
-              <Bell className="w-6 h-6" />
-              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 border-background rounded-full"></span>
-            </button>
+            <div className="relative">
+              <button 
+                onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+                className="relative text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+              >
+                <Bell className="w-6 h-6" />
+                {notifications.length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold text-white bg-red-500 border-2 border-background rounded-full flex items-center justify-center">
+                    {notifications.length > 9 ? '9+' : notifications.length}
+                  </span>
+                )}
+              </button>
+              
+              {isNotificationsOpen && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsNotificationsOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-50 overflow-hidden">
+                    <div className="px-4 py-2 border-b border-slate-100 flex justify-between items-center">
+                      <p className="font-semibold text-slate-900">Notifications</p>
+                      <span className="text-xs text-slate-500">{notifications.length} alerts</span>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto">
+                      {notifications.length > 0 ? (
+                        notifications.map((notif) => (
+                          <Link 
+                            key={notif.id} 
+                            to={notif.link}
+                            onClick={() => setIsNotificationsOpen(false)}
+                            className="block px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition-colors"
+                          >
+                            <div className="flex gap-3">
+                              <div className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${notif.type === 'alert' ? 'bg-red-500' : notif.type === 'warning' ? 'bg-amber-500' : 'bg-blue-500'}`} />
+                              <div>
+                                <p className="text-sm font-medium text-slate-900">{notif.title}</p>
+                                <p className="text-xs text-slate-600 mt-0.5">{notif.message}</p>
+                              </div>
+                            </div>
+                          </Link>
+                        ))
+                      ) : (
+                        <div className="px-4 py-6 text-center text-sm text-slate-500">
+                          All caught up!
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
             <div className="relative w-80">
               <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search Workstations, Serial, History..." className="pl-12 bg-white border-border h-11 rounded-full shadow-sm" />
+              <Input 
+                placeholder="Search Workstations, Serial, History..." 
+                className="pl-12 bg-white border-border h-11 rounded-full shadow-sm"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && globalSearch.trim()) {
+                    navigate(`/workstations?search=${encodeURIComponent(globalSearch.trim())}`);
+                    setGlobalSearch('');
+                  }
+                }}
+              />
             </div>
             <div className="relative">
               <button 

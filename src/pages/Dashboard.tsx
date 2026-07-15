@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type Workstation, type MaintenanceLog } from '../lib/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Monitor, CheckCircle2, Wrench, XCircle, Plus, Settings } from 'lucide-react';
+import { Monitor, CheckCircle2, Wrench, XCircle, Settings } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { Link } from 'react-router-dom';
 
@@ -84,9 +84,6 @@ export default function Dashboard() {
           <Card className="rounded-2xl border-border shadow-sm bg-card overflow-hidden">
             <div className="p-5 border-b border-border flex justify-between items-center">
               <h2 className="font-bold text-lg">Recent Maintenance Activity</h2>
-              <Button className="rounded-lg px-4 h-8 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-none">
-                New Log <Plus className="w-3 h-3 ml-1" />
-              </Button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
