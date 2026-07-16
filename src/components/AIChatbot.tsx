@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 
 // Replace with your actual Gemini API Key from Google AI Studio.
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+const openAiKey = import.meta.env.VITE_OPENAI_API_KEY;
 
 interface Message {
   role: 'user' | 'model';
@@ -75,11 +76,11 @@ export default function AIChatbot() {
     setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
     setIsLoading(true);
 
-    if (!apiKey) {
+    if (!apiKey && !openAiKey) {
       setTimeout(() => {
         setMessages(prev => [...prev, { 
           role: 'model', 
-          content: '⚠️ Configuration Error: Please set the VITE_GEMINI_API_KEY environment variable in your .env file to use the AI chatbot.'
+          content: '⚠️ Configuration Error: Please set either VITE_GEMINI_API_KEY or VITE_OPENAI_API_KEY environment variable in your .env file to use the AI chatbot.'
         }]);
         setIsLoading(false);
       }, 1000);
@@ -87,24 +88,62 @@ export default function AIChatbot() {
     }
 
     try {
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-      // Create a prompt that includes context and the new question
+      let text = '';
+      
       const systemPrompt = `You are an expert IT technician assistant working for Sisters of Mary School-Girlstown, Inc. 
 Your job is to help technicians troubleshoot hardware and software issues on workstations. Keep your answers concise, practical, and step-by-step.
 
-[Current Context: ${contextString}]
+[Current Context: ${contextString}]`;
 
-User question: ${userMessage}`;
+      const fetchOpenAI = async () => {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openAiKey}`
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userMessage }
+            ]
+          })
+        });
+        
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(`OpenAI Error: ${errData.error?.message || response.statusText}`);
+        }
+        
+        const data = await response.json();
+        return data.choices[0].message.content;
+      };
 
-      const result = await model.generateContent(systemPrompt);
-      const response = await result.response;
-      const text = response.text();
+      if (apiKey) {
+        try {
+          const genAI = new GoogleGenerativeAI(apiKey);
+          const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+          const fullPrompt = `${systemPrompt}\n\nUser question: ${userMessage}`;
+          const result = await model.generateContent(fullPrompt);
+          const response = await result.response;
+          text = response.text();
+        } catch (geminiError: any) {
+          console.error('Error calling Gemini:', geminiError);
+          if (!openAiKey) {
+            throw geminiError;
+          }
+          console.log('Attempting fallback to OpenAI...');
+          text = await fetchOpenAI();
+        }
+      } else if (openAiKey) {
+        text = await fetchOpenAI();
+      }
 
       setMessages(prev => [...prev, { role: 'model', content: text }]);
     } catch (error: any) {
-      console.error('Error calling Gemini:', error);
+      console.error('AI Chatbot Error:', error);
       setMessages(prev => [...prev, { role: 'model', content: `Sorry, I encountered an error: ${error.message}` }]);
     } finally {
       setIsLoading(false);
