@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 // Replace with your actual Gemini API Key from Google AI Studio.
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
 const openAiKey = import.meta.env.VITE_OPENAI_API_KEY;
+const groqKey = import.meta.env.VITE_GROQ_API_KEY;
 
 interface Message {
   role: 'user' | 'model';
@@ -76,11 +77,11 @@ export default function AIChatbot() {
     setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
     setIsLoading(true);
 
-    if (!apiKey && !openAiKey) {
+    if (!apiKey && !openAiKey && !groqKey) {
       setTimeout(() => {
         setMessages(prev => [...prev, { 
           role: 'model', 
-          content: '⚠️ Configuration Error: Please set either VITE_GEMINI_API_KEY or VITE_OPENAI_API_KEY environment variable in your .env file to use the AI chatbot.'
+          content: '⚠️ Configuration Error: Please set either VITE_GEMINI_API_KEY, VITE_OPENAI_API_KEY, or VITE_GROQ_API_KEY environment variable in your .env file to use the AI chatbot.'
         }]);
         setIsLoading(false);
       }, 1000);
@@ -95,7 +96,18 @@ Your job is to help technicians troubleshoot hardware and software issues on wor
 
 [Current Context: ${contextString}]`;
 
-      const fetchOpenAI = async () => {
+      const tryGemini = async () => {
+        if (!apiKey) throw new Error("Gemini key not configured");
+        const genAI = new GoogleGenerativeAI(apiKey);
+        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        const fullPrompt = `${systemPrompt}\n\nUser question: ${userMessage}`;
+        const result = await model.generateContent(fullPrompt);
+        const response = await result.response;
+        return response.text();
+      };
+
+      const tryOpenAI = async () => {
+        if (!openAiKey) throw new Error("OpenAI key not configured");
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -120,25 +132,51 @@ Your job is to help technicians troubleshoot hardware and software issues on wor
         return data.choices[0].message.content;
       };
 
-      if (apiKey) {
-        try {
-          const genAI = new GoogleGenerativeAI(apiKey);
-          const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-          const fullPrompt = `${systemPrompt}\n\nUser question: ${userMessage}`;
-          const result = await model.generateContent(fullPrompt);
-          const response = await result.response;
-          text = response.text();
-        } catch (geminiError: any) {
-          console.error('Error calling Gemini:', geminiError);
-          if (!openAiKey) {
-            throw geminiError;
-          }
-          console.log('Attempting fallback to OpenAI...');
-          text = await fetchOpenAI();
+      const tryGroq = async () => {
+        if (!groqKey) throw new Error("Groq key not configured");
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqKey}`
+          },
+          body: JSON.stringify({
+            model: "llama3-8b-8192",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userMessage }
+            ]
+          })
+        });
+        
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(`Groq Error: ${errData.error?.message || response.statusText}`);
         }
-      } else if (openAiKey) {
-        text = await fetchOpenAI();
+        
+        const data = await response.json();
+        return data.choices[0].message.content;
+      };
+
+      // Cascade logic
+      const errors: string[] = [];
+      try {
+        text = await tryGemini();
+      } catch (e: any) {
+        if (apiKey) errors.push(e.message);
+        try {
+          if (apiKey) console.log('Gemini failed, attempting fallback to OpenAI...');
+          text = await tryOpenAI();
+        } catch (e2: any) {
+          if (openAiKey) errors.push(e2.message);
+          try {
+            if (openAiKey) console.log('OpenAI failed, attempting fallback to Groq...');
+            text = await tryGroq();
+          } catch (e3: any) {
+            if (groqKey) errors.push(e3.message);
+            throw new Error(`All configured AI providers failed. Errors: ${errors.join(' | ')}`);
+          }
+        }
       }
 
       setMessages(prev => [...prev, { role: 'model', content: text }]);
