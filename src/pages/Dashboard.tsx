@@ -106,7 +106,10 @@ export default function Dashboard() {
                       </td>
                       <td className="px-5 py-4">{log.problem_description}</td>
                       <td className="px-5 py-4">{log.technician_name}</td>
-                      <td className="px-5 py-4">{new Date(log.date_of_fix).toLocaleString()}</td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <div>{new Date(log.date_of_fix).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                        <div className="text-muted-foreground text-xs mt-0.5">{new Date(log.date_of_fix).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}</div>
+                      </td>
                       <td className="px-5 py-4">
                         <span className={`inline-flex px-2.5 py-1 rounded-md text-[11px] font-bold ${log.status === 'Resolved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
                           {log.status}
